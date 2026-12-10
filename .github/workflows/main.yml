@@ -1,0 +1,48 @@
+      - name: Setup Capacitor & Android
+        run: |
+          mkdir -p www
+          if [ -f index.html ]; then cp -f index.html www/index.html; fi
+          mkdir -p www/music
+          if [ -d music ]; then cp -rf music/* www/music/ 2>/dev/null || true; fi
+          python3 - << 'PYMP3'
+          import os, urllib.request
+          tracks = {
+              "tuu-am.mp3": "1WzPqA-1AYh4699FPcC3Nt491SlSPqTr3",
+              "duyen-phan.mp3": "1Oplrvq-64MI17kEOoNCoHy1LjaK3YcPx",
+              "ve-duoi-mai-nha.mp3": "1Bi_WtSWI79pS3F0r4xeRvV8QRaCtVEzW",
+              "nho-oi.mp3": "1Sgq4J6qKJmUoDHQl0Pf_Zzlmvml2UXt4",
+          }
+          os.makedirs("www/music", exist_ok=True)
+          for fname, fid in tracks.items():
+              dst = os.path.join("www/music", fname)
+              if os.path.exists(dst) and os.path.getsize(dst) > 100000:
+                  print(f"Found local bundled MP3: {dst} ({os.path.getsize(dst)} bytes)")
+                  continue
+              url = f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
+              print(f"Auto-downloading {fname} from Google Drive ({fid})...")
+              req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  data = resp.read()
+              if len(data) > 100000 and not data[:20].lstrip().startswith(b"<"):
+                  with open(dst, "wb") as out:
+                      out.write(data)
+                  print(f"Bundled {dst} ({len(data)} bytes) into APK!")
+              else:
+                  print(f"WARNING: Could not verify {fname} from Drive (size={len(data)})")
+          PYMP3
+          if [ ! -f www/index.html ]; then
+            echo "ERROR: Khong tim thay index.html trong repo!"
+            exit 1
+          fi
+          cat << 'EOF' > package.json
+          {
+            "name": "solar-ngoc-giau-pro",
+            "version": "4.0.5.1",
+            "private": true,
+            "dependencies": {
+              "@capacitor/android": "^7.0.0",
+              "@capacitor/cli": "^7.0.0",
+              "@capacitor/core": "^7.0.0"
+            }
+          }
+          EOF
